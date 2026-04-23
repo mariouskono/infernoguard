@@ -1,0 +1,308 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="w-full max-w-7xl mx-auto p-4 md:p-6">
+    
+    <div class="flex flex-wrap justify-between items-center mb-6 gap-4">
+        <div>
+            <h2 class="text-2xl font-bold text-white flex items-center">
+                <i data-lucide="radio" class="w-6 h-6 text-brand mr-2 animate-pulse"></i>
+                LIVE SURVEILLANCE
+            </h2>
+            <p class="text-xs text-gray-500 font-mono mt-1">SYSTEM READY // LATENCY: <span id="ping-stat" class="text-brand">0ms</span></p>
+        </div>
+
+        <div class="flex bg-black/40 p-1 rounded-lg border border-gray-800">
+            <button onclick="setMode('camera')" id="btn-cam" class="px-4 py-2 rounded text-xs font-bold bg-brand text-white shadow transition">
+                LIVE CAM
+            </button>
+            <button onclick="setMode('upload')" id="btn-up" class="px-4 py-2 rounded text-xs font-bold text-gray-400 hover:text-white transition">
+                UPLOAD
+            </button>
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-6 items-start">
+        
+        <div class="lg:col-span-2 space-y-4">
+            <div class="bg-black border border-gray-800 rounded-2xl overflow-hidden relative shadow-2xl aspect-video max-h-[70vh] group">
+                
+                <video id="videoElement" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+                <canvas id="canvasSource" class="hidden"></canvas>
+                
+                <img id="serverResult" class="w-full h-full object-contain bg-black/90" src="https://via.placeholder.com/1280x720/050505/333?text=WAITING+FOR+SOURCE...">
+                
+                <input type="file" id="fileInput" class="hidden" accept="image/*" onchange="handleUpload(this)">
+                
+                <div id="uploadPrompt" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-black/80 cursor-pointer hover:bg-black/70 transition z-10" onclick="document.getElementById('fileInput').click()">
+                    <div class="bg-gray-800/50 p-4 rounded-full mb-3 border border-gray-600 group-hover:scale-110 transition duration-300">
+                        <i data-lucide="upload-cloud" class="w-8 h-8 text-gray-300"></i>
+                    </div>
+                    <p class="text-sm font-bold text-gray-300">CLICK TO UPLOAD IMAGE</p>
+                    <p class="text-xs text-gray-500 mt-1">JPG, PNG supported</p>
+                </div>
+
+                <button id="resetUploadBtn" onclick="resetUpload()" class="hidden absolute top-4 right-4 p-2 bg-red-600 hover:bg-red-700 text-white rounded-full shadow-lg z-50 transition transform hover:scale-110" title="Remove Image">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+
+                <div id="camControls" class="absolute bottom-4 left-0 right-0 flex justify-center gap-4 z-20">
+                    <button onclick="startCamera()" class="px-6 py-2 bg-brand/90 hover:bg-red-600 text-white text-sm font-bold rounded-full backdrop-blur border border-white/10 shadow-lg shadow-brand/20 transition transform hover:scale-105">
+                        START
+                    </button>
+                    <button onclick="stopCamera()" class="p-2 bg-gray-900/80 hover:bg-gray-800 text-red-500 rounded-full backdrop-blur border border-white/10 transition">
+                        <i data-lucide="square" class="w-5 h-5 fill-current"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="block lg:hidden text-xs text-gray-500 text-center">
+                Scroll ke bawah untuk melihat status deteksi.
+            </div>
+        </div>
+
+        <div class="lg:col-span-1 space-y-4">
+            
+            <div id="status-card" class="bg-green-500/5 border border-green-500/20 p-6 rounded-2xl text-center flex flex-col items-center justify-center min-h-[200px] transition-all duration-300">
+                <i id="status-icon" data-lucide="shield-check" class="w-12 h-12 text-green-500 mb-3 transition-all duration-300"></i>
+                <h3 id="status-text" class="text-2xl font-bold text-green-500 tracking-wider">SAFE</h3>
+                <p id="status-desc" class="text-xs text-green-500/50 font-mono mt-1">NO HAZARD DETECTED</p>
+            </div>
+
+            <div class="bg-black/40 border border-gray-800 rounded-2xl p-5">
+                <h4 class="text-gray-500 text-xs font-bold uppercase mb-4 border-b border-gray-800 pb-2">Detection Details</h4>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="flame" class="w-4 h-4 text-brand"></i>
+                            <span class="text-sm font-bold text-gray-300">Fire</span>
+                        </div>
+                        <span id="badge-fire" class="px-2 py-0.5 bg-gray-800 text-gray-600 text-[10px] font-bold rounded border border-gray-700">NO</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="cloud-fog" class="w-4 h-4 text-gray-400"></i>
+                            <span class="text-sm font-bold text-gray-300">Smoke</span>
+                        </div>
+                        <span id="badge-smoke" class="px-2 py-0.5 bg-gray-800 text-gray-600 text-[10px] font-bold rounded border border-gray-700">NO</span>
+                    </div>
+                </div>
+            </div>
+
+             <div class="bg-blue-900/10 border border-blue-500/20 rounded-xl p-4">
+                <div class="flex items-start gap-3">
+                    <i data-lucide="info" class="w-4 h-4 text-blue-400 mt-0.5"></i>
+                    <p class="text-xs text-blue-200/70 font-mono leading-relaxed">
+                        Klik tombol <strong>X</strong> merah di pojok kanan atas gambar untuk menghapus dan mengupload ulang foto baru.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let mode = 'camera';
+    let stream = null;
+    let interval = null;
+    let isProcessing = false;
+
+    function setMode(m) {
+        mode = m;
+        stopCamera(); // Matikan kamera jika pindah mode
+        
+        const vRes = document.getElementById('serverResult');
+        const pUp = document.getElementById('uploadPrompt');
+        const ctrls = document.getElementById('camControls');
+        const btnCam = document.getElementById('btn-cam');
+        const btnUp = document.getElementById('btn-up');
+        const btnReset = document.getElementById('resetUploadBtn');
+
+        if(m === 'camera') {
+            // Mode Kamera: Reset Tampilan
+            vRes.src = "https://via.placeholder.com/1280x720/050505/333?text=CAMERA+READY";
+            pUp.classList.add('hidden');
+            btnReset.classList.add('hidden'); // Sembunyikan tombol X
+            ctrls.classList.remove('hidden');
+            
+            btnCam.className = "px-4 py-2 rounded text-xs font-bold bg-brand text-white shadow transition";
+            btnUp.className = "px-4 py-2 rounded text-xs font-bold text-gray-400 hover:text-white transition";
+        } else {
+            // Mode Upload: Reset Tampilan
+            resetUpload(); // Panggil fungsi reset agar bersih
+            ctrls.classList.add('hidden');
+
+            btnUp.className = "px-4 py-2 rounded text-xs font-bold bg-white text-black shadow transition";
+            btnCam.className = "px-4 py-2 rounded text-xs font-bold text-gray-400 hover:text-white transition";
+        }
+    }
+
+    // --- FUNGSI RESET BARU ---
+    function resetUpload() {
+        // 1. Kosongkan input file
+        document.getElementById('fileInput').value = '';
+        
+        // 2. Tampilkan prompt upload lagi
+        document.getElementById('uploadPrompt').classList.remove('hidden');
+        
+        // 3. Sembunyikan tombol X
+        document.getElementById('resetUploadBtn').classList.add('hidden');
+        
+        // 4. Reset Gambar Placeholder
+        document.getElementById('serverResult').src = "https://via.placeholder.com/1280x720/050505/333?text=UPLOAD+MODE";
+        
+        // 5. Reset Status Panel ke Aman
+        updateUI({status: 'SAFE', classes: []});
+    }
+
+    async function handleUpload(inp) {
+        if(inp.files[0]) {
+            const fd = new FormData();
+            fd.append('file', inp.files[0]);
+            
+            // UI Feedback: Loading
+            document.getElementById('serverResult').style.opacity = '0.5';
+            
+            // Preview Gambar Lokal Dulu (Biar user yakin file masuk)
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('serverResult').src = e.target.result;
+                // Sembunyikan Prompt Upload
+                document.getElementById('uploadPrompt').classList.add('hidden');
+                // Tampilkan Tombol Reset (X)
+                document.getElementById('resetUploadBtn').classList.remove('hidden');
+            }
+            reader.readAsDataURL(inp.files[0]);
+
+            try {
+                const res = await fetch('/predict_api', {method:'POST', body:fd});
+                const data = await res.json();
+                
+                document.getElementById('serverResult').style.opacity = '1';
+                
+                // Update dengan gambar hasil server (yang ada kotak deteksinya)
+                if(data.image) {
+                     document.getElementById('serverResult').src = "data:image/jpeg;base64," + data.image;
+                }
+                updateUI(data);
+                
+            } catch(e) { 
+                console.error(e); 
+                document.getElementById('serverResult').style.opacity = '1';
+                alert("Gagal memproses gambar.");
+            }
+        }
+    }
+
+    async function startCamera() {
+        const vid = document.getElementById('videoElement');
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: 'environment', width: {ideal: 1280}, height: {ideal: 720} } 
+            });
+            vid.srcObject = stream;
+            interval = setInterval(processFrame, 500); 
+        } catch(e) { 
+            alert("Tidak dapat mengakses kamera: " + e); 
+        }
+    }
+
+    function stopCamera() {
+        if(stream) stream.getTracks().forEach(t => t.stop());
+        if(interval) clearInterval(interval);
+        isProcessing = false;
+    }
+
+    async function processFrame() {
+        if(isProcessing) return; 
+        isProcessing = true;
+
+        const vid = document.getElementById('videoElement');
+        const cvs = document.getElementById('canvasSource');
+        
+        if(vid.readyState === 4) {
+            cvs.width = vid.videoWidth;
+            cvs.height = vid.videoHeight;
+            cvs.getContext('2d').drawImage(vid, 0, 0);
+            cvs.toBlob(sendAPI, 'image/jpeg', 0.6); 
+        } else {
+            isProcessing = false;
+        }
+    }
+
+    async function sendAPI(blob) {
+        const fd = new FormData();
+        fd.append('file', blob);
+        
+        const startTime = performance.now();
+        try {
+            const res = await fetch('/predict_api', {method:'POST', body:fd});
+            const data = await res.json();
+            const duration = Math.round(performance.now() - startTime);
+            document.getElementById('ping-stat').innerText = duration + "ms";
+            updateUI(data);
+        } catch(e) {
+            console.error(e);
+        } finally {
+            isProcessing = false;
+        }
+    }
+
+    function updateUI(data) {
+        // Fungsi update UI sama seperti sebelumnya...
+        // Hanya bagian Image dihandle terpisah di handleUpload utk upload mode
+        if(mode === 'camera' && data.image) {
+            document.getElementById('serverResult').src = "data:image/jpeg;base64," + data.image;
+        }
+
+        const card = document.getElementById('status-card');
+        const icon = document.getElementById('status-icon');
+        const text = document.getElementById('status-text');
+        const desc = document.getElementById('status-desc');
+
+        if (data.status === 'DANGER_FIRE') {
+            card.className = "bg-red-500/20 border border-red-500 p-6 rounded-2xl text-center flex flex-col items-center justify-center min-h-[200px] animate-pulse";
+            icon.setAttribute('data-lucide', 'flame');
+            icon.className = "w-16 h-16 text-red-500 mb-3";
+            text.innerText = "FIRE DETECTED";
+            text.className = "text-2xl font-bold text-red-500 tracking-wider";
+            desc.innerText = "EVACUATE AREA";
+            desc.className = "text-xs text-red-400 font-bold mt-1";
+            
+        } else if (data.status === 'WARNING_SMOKE') {
+            card.className = "bg-orange-500/20 border border-orange-500 p-6 rounded-2xl text-center flex flex-col items-center justify-center min-h-[200px]";
+            icon.setAttribute('data-lucide', 'cloud-fog');
+            icon.className = "w-16 h-16 text-orange-500 mb-3";
+            text.innerText = "SMOKE ALERT";
+            text.className = "text-2xl font-bold text-orange-500 tracking-wider";
+            desc.innerText = "POTENTIAL FIRE SOURCE";
+            desc.className = "text-xs text-orange-400 font-bold mt-1";
+            
+        } else {
+            card.className = "bg-green-500/5 border border-green-500/20 p-6 rounded-2xl text-center flex flex-col items-center justify-center min-h-[200px] transition-all";
+            icon.setAttribute('data-lucide', 'shield-check');
+            icon.className = "w-16 h-16 text-green-500 mb-3";
+            text.innerText = "SAFE";
+            text.className = "text-2xl font-bold text-green-500 tracking-wider";
+            desc.innerText = "NO HAZARD DETECTED";
+            desc.className = "text-xs text-green-500/50 font-mono mt-1";
+        }
+
+        updateBadge('badge-fire', data.classes.includes('fire'), 'bg-red-500', 'text-white');
+        updateBadge('badge-smoke', data.classes.includes('smoke'), 'bg-gray-500', 'text-white');
+
+        lucide.createIcons();
+    }
+
+    function updateBadge(id, isActive, bg, txt) {
+        const el = document.getElementById(id);
+        if(isActive) {
+            el.innerText = "YES";
+            el.className = `px-2 py-0.5 ${bg} ${txt} text-[10px] font-bold rounded shadow`;
+        } else {
+            el.innerText = "NO";
+            el.className = "px-2 py-0.5 bg-gray-800 text-gray-600 text-[10px] font-bold rounded border border-gray-700";
+        }
+    }
+</script>
+{% endblock %}
